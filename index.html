@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="我的健康日誌">
+<meta name="theme-color" content="#0f0f14">
+<title>我的健康日誌 v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js"></script>
+<style>
+:root {
+  --bg:#0f0f14;--bg2:#16161e;--bg3:#1e1e2a;--card:#1a1a24;
+  --border:#2a2a38;--accent:#c8f542;--accent2:#f5429e;--accent3:#42c8f5;
+  --text:#e8e8f0;--text2:#8888a0;--warn:#f5a542;--radius:16px;--radius-sm:10px;
+}
+[data-theme="light"] {
+  --bg:#f4f4f0;--bg2:#eaeae4;--bg3:#e0e0d8;--card:#ffffff;
+  --border:#d0d0c8;--accent:#4a8a00;--accent2:#c4006e;--accent3:#0070b0;
+  --text:#1a1a24;--text2:#5a5a70;--warn:#b06000;
+}
+@media(prefers-color-scheme:light){
+  :root:not([data-theme="dark"]){
+    --bg:#f4f4f0;--bg2:#eaeae4;--bg3:#e0e0d8;--card:#ffffff;
+    --border:#d0d0c8;--accent:#4a8a00;--accent2:#c4006e;--accent3:#0070b0;
+    --text:#1a1a24;--text2:#5a5a70;--warn:#b06000;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans TC',sans-serif;min-height:100dvh;max-width:430px;margin:0 auto;overflow-x:hidden}
+.header{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border);padding:12px 16px 10px;display:flex;align-items:center;justify-content:space-between}
+.header-title{font-family:'Space Mono',monospace;font-size:13px;color:var(--accent);letter-spacing:2px}
+.header-right{display:flex;align-items:center;gap:8px}
+.header-date{font-size:11px;color:var(--text2)}
+.theme-btn{background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:3px 9px;font-size:15px;cursor:pointer;line-height:1}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:var(--bg2);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:9px 2px 7px;gap:3px;border:none;background:none;cursor:pointer;color:var(--text2);font-family:'Noto Sans TC',sans-serif;font-size:9px;transition:color .2s}
+.nav-btn.active{color:var(--accent)}
+.nav-btn svg{width:20px;height:20px}
+.page{display:none;padding:14px 14px 100px;animation:fadeIn .2s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.card-title{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text2);margin-bottom:11px;display:flex;align-items:center;gap:6px}
+.card-title span{display:inline-block;width:6px;height:6px;border-radius:50%}
+input,select,textarea{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'Noto Sans TC',sans-serif;font-size:14px;padding:9px 11px;width:100%;outline:none;transition:border-color .2s}
+input:focus,select:focus{border-color:var(--accent)}
+select option{background:var(--bg3)}
+label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;margin-top:9px}
+label:first-of-type{margin-top:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-family:'Noto Sans TC',sans-serif;font-size:13px;font-weight:500;transition:all .15s;width:100%;margin-top:10px}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:#0f0f14}
+.btn-secondary{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.btn-pink{background:var(--accent2);color:#fff}
+.btn-blue{background:var(--accent3);color:#0f0f14}
+.btn-warn{background:var(--warn);color:#0f0f14}
+.btn-sm{padding:6px 12px;font-size:12px;margin-top:0;width:auto}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;background:var(--bg3);border:1px solid var(--border);color:var(--text2);cursor:pointer;transition:all .15s;margin:3px 2px}
+.tag.selected{background:var(--accent);color:#0f0f14;border-color:var(--accent)}
+.tag.pink-sel{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+.exercise-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px;margin-bottom:7px;position:relative}
+.exercise-name{font-weight:700;font-size:13px;margin-bottom:5px}
+.exercise-meta{font-size:11px;color:var(--text2)}
+.del-btn{position:absolute;top:9px;right:9px;background:none;border:none;color:var(--accent2);font-size:15px;cursor:pointer;padding:2px}
+.stat-big{text-align:center;padding:6px 0}
+.stat-num{font-family:'Space Mono',monospace;font-size:32px;color:var(--accent)}
+.stat-unit{font-size:11px;color:var(--text2)}
+.mini-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px}
+.cal-day{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;background:var(--bg3);color:var(--text2);cursor:pointer;border:1px solid transparent;transition:all .15s}
+.cal-day.period{background:var(--accent2);color:#fff}
+.cal-day.predicted{border-color:var(--accent2);color:var(--accent2)}
+.cal-day.today{border-color:var(--accent);color:var(--accent);font-weight:700}
+.cal-day.fertile{background:#42f59018;color:#42f590}
+.cal-week-header{font-size:9px;color:var(--text2);text-align:center}
+.shift-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+.shift-day{background:#f5a54220;color:var(--warn);border:1px solid #f5a54240}
+.shift-night{background:#42c8f520;color:var(--accent3);border:1px solid #42c8f540}
+.shift-off{background:#c8f54220;color:var(--accent);border:1px solid #c8f54240}
+.divider{height:1px;background:var(--border);margin:12px 0}
+.ai-box{background:var(--bg3);border:1px solid var(--accent);border-radius:var(--radius-sm);padding:13px;margin-top:10px;font-size:13px;line-height:1.8;display:none}
+.ai-box.show{display:block;animation:fadeIn .3s ease}
+.ai-label{font-size:10px;color:var(--accent);font-weight:700;letter-spacing:1px;margin-bottom:7px}
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:4px}
+.summary-cell{background:var(--bg3);border-radius:var(--radius-sm);padding:9px 6px;text-align:center}
+.summary-cell .val{font-family:'Space Mono',monospace;font-size:17px;color:var(--accent)}
+.summary-cell .lbl{font-size:9px;color:var(--text2);margin-top:2px}
+.progress-bar{background:var(--bg3);border-radius:4px;height:6px;overflow:hidden;margin-top:5px}
+.progress-fill{height:100%;border-radius:4px;transition:width .4s ease}
+.sets-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.sets-row input{text-align:center}
+.sets-row span{font-size:11px;color:var(--text2);white-space:nowrap}
+/* Macro rings */
+.macro-dashboard{display:flex;gap:10px;align-items:center;margin-top:10px}
+.macro-ring-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}
+.macro-ring-wrap canvas{width:70px!important;height:70px!important}
+.macro-ring-label{font-size:10px;color:var(--text2);text-align:center}
+.macro-ring-val{font-family:'Space Mono',monospace;font-size:13px;font-weight:700;text-align:center}
+/* Binge badge */
+.binge-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.binge-small{background:#f5a54230;color:var(--warn);border:1px solid #f5a54250}
+.binge-big{background:#f5429e30;color:var(--accent2);border:1px solid #f5429e50}
+/* Food item */
+.food-item{display:flex;align-items:center;gap:9px;padding:9px;background:var(--bg3);border-radius:var(--radius-sm);margin-bottom:7px}
+.food-thumb{width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--border);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:20px}
+.food-info{flex:1;min-width:0}
+.food-name{font-size:12px;font-weight:500}
+.food-cal{font-size:10px;color:var(--text2);margin-top:2px}
+/* Scan overlay */
+.scan-overlay{position:fixed;inset:0;background:#000e;z-index:300;display:none;flex-direction:column;align-items:center;justify-content:center}
+.scan-overlay.show{display:flex}
+.scan-box{width:260px;height:180px;border:2px solid var(--accent);border-radius:12px;position:relative;overflow:hidden}
+.scan-box video{width:100%;height:100%;object-fit:cover}
+.scan-line{position:absolute;width:100%;height:2px;background:var(--accent);opacity:.7;animation:scanAnim 1.5s ease-in-out infinite}
+@keyframes scanAnim{0%{top:0}50%{top:calc(100% - 2px)}100%{top:0}}
+.scan-close{margin-top:20px;color:#fff;font-size:14px;padding:10px 30px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer}
+/* AI loading */
+.ai-loading{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin-right:6px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chart-wrap{position:relative;height:170px;margin-top:8px}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">健康日誌</div>
+  <div class="header-right">
+    <div class="header-date" id="headerDate"></div>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙</button>
+  </div>
+</div>
+
+<!-- ══ 1. 重訓 ══ -->
+<div class="page active" id="page-workout">
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent)"></span>今日體重</div>
+    <div class="row">
+      <div><label>體重 (kg)</label><input type="number" id="todayWeight" placeholder="58.5" step="0.1"></div>
+      <div><label>量測時間</label><input type="time" id="weightTime" value="07:00"></div>
+    </div>
+    <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="saveWeight()">儲存體重</button>
+    <div id="weightHistory" style="margin-top:8px;font-size:11px;color:var(--text2)"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent)"></span>新增動作</div>
+    <label>分類</label>
+    <div id="categoryTags">
+      <span class="tag selected" onclick="selectCat(this,'powerlifting')">🏋️ 健力三項</span>
+      <span class="tag" onclick="selectCat(this,'machine')">⚙️ 機械類</span>
+      <span class="tag" onclick="selectCat(this,'cardio')">🏃 有氧</span>
+      <span class="tag" onclick="selectCat(this,'other')">➕ 其他</span>
+    </div>
+    <label>動作</label>
+    <select id="exSelect"><option value="">— 選擇動作 —</option></select>
+    <label>自訂動作名稱（選填）</label>
+    <input type="text" id="customEx" placeholder="例：坐姿划船">
+    <label>組數設定</label>
+    <div id="setRows"></div>
+    <button class="btn btn-secondary btn-sm" onclick="addSetRow()" style="margin-top:5px">+ 加一組</button>
+    <button class="btn btn-primary" onclick="addExercise()">✚ 加入今日訓練</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent)"></span>今日訓練清單</div>
+    <div id="exerciseList"><div style="color:var(--text2);font-size:13px">尚未新增任何動作</div></div>
+    <div class="divider"></div>
+    <div class="stat-big">
+      <div class="stat-num" id="totalVolume">0</div>
+      <div class="stat-unit">今日總訓練量 (kg)</div>
+    </div>
+    <div class="summary-grid" style="margin-top:10px">
+      <div class="summary-cell"><div class="val" id="totalSets">0</div><div class="lbl">總組數</div></div>
+      <div class="summary-cell"><div class="val" id="totalReps">0</div><div class="lbl">總次數</div></div>
+      <div class="summary-cell"><div class="val" id="totalEx">0</div><div class="lbl">動作數</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent3)"></span>身體測量（每月）</div>
+    <div class="row">
+      <div><label>腰圍 cm</label><input type="number" id="waist" placeholder="72" step="0.5"></div>
+      <div><label>臀圍 cm</label><input type="number" id="hip" placeholder="90" step="0.5"></div>
+    </div>
+    <div class="row">
+      <div><label>大腿圍 cm</label><input type="number" id="thigh" placeholder="55" step="0.5"></div>
+      <div><label>體脂 % 選填</label><input type="number" id="bf" placeholder="22" step="0.1"></div>
+    </div>
+    <button class="btn btn-blue" onclick="saveMeasure()">儲存測量</button>
+  </div>
+</div>
+
+<!-- ══ 2. 經期 ══ -->
+<div class="page" id="page-period">
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent2)"></span>本次月經</div>
+    <div class="row">
+      <div><label>開始日</label><input type="date" id="periodStart"></div>
+      <div><label>結束日</label><input type="date" id="periodEnd"></div>
+    </div>
+    <label>症狀</label>
+    <div id="symptomTags">
+      <span class="tag" onclick="this.classList.toggle('selected')">😣 經痛</span>
+      <span class="tag" onclick="this.classList.toggle('selected')">😴 疲憊</span>
+      <span class="tag" onclick="this.classList.toggle('selected')">💢 頭痛</span>
+      <span class="tag" onclick="this.classList.toggle('selected')">😤 情緒波動</span>
+      <span class="tag" onclick="this.classList.toggle('selected')">🎈 腹脹</span>
+      <span class="tag" onclick="this.classList.toggle('selected')">⚡ 精力充沛</span>
+      <span class="tag" onclick="this.classList.toggle('selected')">🌡️ 亂經/不規則</span>
+    </div>
+    <label>流量</label>
+    <div id="flowTags">
+      <span class="tag" onclick="selectFlow(this,'少')">少</span>
+      <span class="tag" onclick="selectFlow(this,'中')">中</span>
+      <span class="tag" onclick="selectFlow(this,'多')">多</span>
+      <span class="tag" onclick="selectFlow(this,'不規則')">不規則</span>
+    </div>
+    <label>壓力程度</label>
+    <div id="stressTags">
+      <span class="tag" onclick="selectStress(this,1)">😌 低</span>
+      <span class="tag" onclick="selectStress(this,2)">😐 中</span>
+      <span class="tag" onclick="selectStress(this,3)">😰 高</span>
+    </div>
+    <button class="btn btn-pink" onclick="savePeriod()">記錄這次月經</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent2)"></span>週期日曆</div>
+    <div style="display:flex;gap:10px;font-size:10px;color:var(--text2);flex-wrap:wrap">
+      <span>🔴 月經期</span><span>🌿 排卵期</span><span>🔵 預測</span>
+    </div>
+    <div class="mini-cal" id="miniCal"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent2)"></span>週期統計</div>
+    <div class="summary-grid">
+      <div class="summary-cell"><div class="val" id="avgCycle">—</div><div class="lbl">平均週期(天)</div></div>
+      <div class="summary-cell"><div class="val" id="avgDuration">—</div><div class="lbl">平均天數</div></div>
+      <div class="summary-cell"><div class="val" id="nextPeriod">—</div><div class="lbl">下次預測</div></div>
+    </div>
+    <div style="margin-top:10px;padding:11px;background:var(--bg3);border-radius:var(--radius-sm);font-size:12px;line-height:1.7" id="periodAdvice">記錄至少 2 次月經後，系統自動分析 💗</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent2)"></span>訓練建議（依週期）</div>
+    <div id="cyclePhaseAdvice" style="font-size:12px;line-height:1.8;color:var(--text2)">— 填入月經日期後顯示 —</div>
+  </div>
+</div>
+
+<!-- ══ 3. 上班 ══ -->
+<div class="page" id="page-work">
+  <div class="card">
+    <div class="card-title"><span style="background:var(--warn)"></span>今日班表</div>
+    <label>日期</label><input type="date" id="shiftDate">
+    <label>班別</label>
+    <div id="shiftTags">
+      <span class="tag" onclick="selectShift(this,'day')">🌞 白班</span>
+      <span class="tag" onclick="selectShift(this,'night')">🌙 小夜</span>
+      <span class="tag" onclick="selectShift(this,'midnight')">🌃 大夜</span>
+      <span class="tag" onclick="selectShift(this,'off')">😴 休假</span>
+    </div>
+    <div id="nightExtra" style="display:none;margin-top:8px">
+      <label>值班時段</label>
+      <div class="row">
+        <div><input type="time" id="nightStart" value="00:00"></div>
+        <div><input type="time" id="nightEnd" value="03:00"></div>
+      </div>
+    </div>
+    <label>壓力程度</label>
+    <div id="workStressTags">
+      <span class="tag" onclick="selectWorkStress(this,1)">😌 低</span>
+      <span class="tag" onclick="selectWorkStress(this,2)">😐 中</span>
+      <span class="tag" onclick="selectWorkStress(this,3)">😰 高</span>
+    </div>
+    <label>備註</label>
+    <input type="text" id="shiftNote" placeholder="例：加班、特殊狀況">
+    <button class="btn btn-primary" onclick="saveShift()">儲存班表</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--warn)"></span>本月班表</div>
+    <div id="shiftList" style="font-size:12px;line-height:2;color:var(--text2)">尚無記錄</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--warn)"></span>大夜班 × 訓練效果</div>
+    <div style="font-size:12px;color:var(--text2);line-height:1.8" id="nightTrainCorr">記錄至少 1 週班表與訓練後分析 📊</div>
+  </div>
+</div>
+
+<!-- ══ 4. 飲食 ══ -->
+<div class="page" id="page-food">
+  <!-- Macro Dashboard -->
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent3)"></span>今日營養儀表板</div>
+    <div class="macro-dashboard">
+      <div class="macro-ring-wrap">
+        <canvas id="ringCarb"></canvas>
+        <div class="macro-ring-val" id="valCarb">0g</div>
+        <div class="macro-ring-label">碳水<br><span id="targetCarb" style="color:var(--accent);font-size:9px">—g</span></div>
+      </div>
+      <div class="macro-ring-wrap">
+        <canvas id="ringPro"></canvas>
+        <div class="macro-ring-val" id="valPro">0g</div>
+        <div class="macro-ring-label">蛋白質<br><span id="targetPro" style="color:var(--accent);font-size:9px">—g</span></div>
+      </div>
+      <div class="macro-ring-wrap">
+        <canvas id="ringFat"></canvas>
+        <div class="macro-ring-val" id="valFat">0g</div>
+        <div class="macro-ring-label">脂肪<br><span id="targetFat" style="color:var(--accent);font-size:9px">—g</span></div>
+      </div>
+      <div class="macro-ring-wrap">
+        <canvas id="ringCal"></canvas>
+        <div class="macro-ring-val" id="valCal">0</div>
+        <div class="macro-ring-label">熱量<br><span id="targetCal" style="color:var(--accent);font-size:9px">—kcal</span></div>
+      </div>
+    </div>
+    <div id="macroDeviation" style="margin-top:10px;padding:8px;background:var(--bg3);border-radius:var(--radius-sm);font-size:11px;color:var(--text2);line-height:1.7;display:none"></div>
+  </div>
+
+  <!-- Add Food -->
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent3)"></span>新增飲食</div>
+    <label>餐別</label>
+    <div id="mealTags">
+      <span class="tag selected" onclick="selectMeal(this,'早餐')">🌅 早餐</span>
+      <span class="tag" onclick="selectMeal(this,'午餐')">☀️ 午餐</span>
+      <span class="tag" onclick="selectMeal(this,'晚餐')">🌙 晚餐</span>
+      <span class="tag" onclick="selectMeal(this,'點心')">🍎 點心</span>
+    </div>
+    <label>描述</label>
+    <input type="text" id="foodDesc" placeholder="例：雞胸肉便當">
+    <div class="row">
+      <div><label>熱量 kcal</label><input type="number" id="foodCal" placeholder="350"></div>
+      <div><label>碳水 g</label><input type="number" id="foodCarb" placeholder="40"></div>
+    </div>
+    <div class="row">
+      <div><label>蛋白質 g</label><input type="number" id="foodPro" placeholder="30"></div>
+      <div><label>脂肪 g</label><input type="number" id="foodFat" placeholder="12"></div>
+    </div>
+
+    <!-- Photo / Scan / AI -->
+    <label>照片與辨識</label>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px">
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('foodPhoto').click()">📷 拍照</button>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('foodGallery').click()">🖼️ 相簿</button>
+      <button class="btn btn-blue btn-sm" onclick="startAIRecognize()">🤖 AI辨識卡路里</button>
+      <button class="btn btn-secondary btn-sm" onclick="startBarcode()">📦 掃條碼</button>
+    </div>
+    <input type="file" id="foodPhoto" accept="image/*" capture="environment" style="display:none" onchange="previewFood(this)">
+    <input type="file" id="foodGallery" accept="image/*" style="display:none" onchange="previewFood(this)">
+    <div id="foodPreview" style="margin-top:8px;display:none;position:relative">
+      <img id="foodPreviewImg" style="width:100%;max-height:160px;object-fit:cover;border-radius:var(--radius-sm)">
+      <div id="aiRecognizeStatus" style="display:none;position:absolute;inset:0;background:#000a;border-radius:var(--radius-sm);display:flex!important;align-items:center;justify-content:center;font-size:13px;color:#fff"></div>
+    </div>
+
+    <!-- Binge log -->
+    <label>是否有暴食？</label>
+    <div id="bingeTags">
+      <span class="tag" onclick="selectBinge(this,'none')">✅ 正常</span>
+      <span class="tag" onclick="selectBinge(this,'small')">😕 小暴食</span>
+      <span class="tag" onclick="selectBinge(this,'big')">😩 大暴食</span>
+    </div>
+    <div id="bingeDetail" style="display:none;margin-top:6px">
+      <label>暴食內容（選填）</label>
+      <input type="text" id="bingeNote" placeholder="例：吃了一整包餅乾">
+    </div>
+
+    <button class="btn btn-blue" onclick="addFood()">✚ 加入今日飲食</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent3)"></span>今日飲食紀錄</div>
+    <div id="foodList"><div style="color:var(--text2);font-size:13px">尚無記錄</div></div>
+  </div>
+</div>
+
+<!-- ══ 5. 統計 ══ -->
+<div class="page" id="page-stats">
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent)"></span>體重趨勢</div>
+    <div style="display:flex;gap:5px;margin-bottom:6px">
+      <span class="tag selected" style="font-size:10px" onclick="setWRange(this,7)">7天</span>
+      <span class="tag" style="font-size:10px" onclick="setWRange(this,14)">14天</span>
+      <span class="tag" style="font-size:10px" onclick="setWRange(this,30)">30天</span>
+    </div>
+    <div class="chart-wrap"><canvas id="weightChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent)"></span>訓練量趨勢</div>
+    <div class="chart-wrap"><canvas id="volumeChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent3)"></span>熱量 × 訓練量</div>
+    <div class="chart-wrap"><canvas id="calVolumeChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent2)"></span>本月摘要</div>
+    <div class="summary-grid">
+      <div class="summary-cell"><div class="val" id="statTrainDays">0</div><div class="lbl">訓練天數</div></div>
+      <div class="summary-cell"><div class="val" id="statNightShifts">0</div><div class="lbl">大夜班次</div></div>
+      <div class="summary-cell"><div class="val" id="statBinge">0</div><div class="lbl">暴食次數</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span style="background:var(--accent)"></span>AI 綜合分析</div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.6">以何立安增肌減脂框架為基礎，整合你的訓練、飲食、班表與經期進行個人化分析</div>
+    <div id="apiKeySection">
+      <label>Anthropic API Key（一次設定）</label>
+      <div style="display:flex;gap:7px;margin-top:5px">
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." style="flex:1">
+        <button class="btn btn-secondary btn-sm" onclick="saveApiKey()">儲存</button>
+      </div>
+      <div style="font-size:10px;color:var(--text2);margin-top:5px;line-height:1.6">🔒 只存在你的裝置本地 · <a href="https://console.anthropic.com/keys" target="_blank" style="color:var(--accent3)">取得 Key</a></div>
+    </div>
+    <div id="apiKeySet" style="display:none;font-size:11px;color:var(--accent);margin-bottom:7px">✅ API Key 已設定 <button onclick="clearApiKey()" style="background:none;border:none;color:var(--accent2);font-size:10px;cursor:pointer;margin-left:6px">清除</button></div>
+    <button class="btn btn-primary" onclick="runAIAnalysis()">🤖 開始 AI 分析</button>
+    <div class="ai-box" id="aiResult">
+      <div class="ai-label">AI 分析（基於何立安增肌減脂框架）</div>
+      <div id="aiText" style="white-space:pre-wrap;line-height:1.9"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Barcode Scanner Overlay -->
+<div class="scan-overlay" id="scanOverlay">
+  <div style="color:#fff;font-size:14px;margin-bottom:14px">對準條碼掃描</div>
+  <div class="scan-box">
+    <video id="scanVideo" autoplay playsinline muted></video>
+    <div class="scan-line"></div>
+  </div>
+  <div style="color:var(--text2);font-size:11px;margin-top:10px" id="scanStatus">等待條碼...</div>
+  <button class="scan-close" onclick="stopBarcode()">✕ 關閉</button>
+</div>
+
+<!-- Nav -->
+<nav class="nav">
+  <button class="nav-btn active" onclick="showPage('workout',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5h11M12 2v20M4 12h16"/></svg>重訓
+  </button>
+  <button class="nav-btn" onclick="showPage('period',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 3"/></svg>經期
+  </button>
+  <button class="nav-btn" onclick="showPage('work',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>上班
+  </button>
+  <button class="nav-btn" onclick="showPage('food',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>飲食
+  </button>
+  <button class="nav-btn" onclick="showPage('stats',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>統計
+  </button>
+</nav>
+
+<script>
+// ══ DB ══
+const DB={
+  get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v))},
+  push(k,item){const arr=DB.get(k)||[];arr.push(item);DB.set(k,arr);return arr}
+};
+const today=()=>new Date().toISOString().slice(0,10);
+const fmt=d=>d?new Date(d).toLocaleDateString('zh-TW',{month:'2-digit',day:'2-digit'}):'—';
+const fmtFull=d=>d?new Date(d).toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'}):'—';
+
+document.getElementById('headerDate').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+document.querySelectorAll('input[type=date]').forEach(el=>{if(!el.value)el.value=today();});
+
+// ══ THEME ══
+function applyTheme(t){
+  const r=document.documentElement;
+  if(t==='dark'){r.setAttribute('data-theme','dark');document.getElementById('themeBtn').textContent='☀️';}
+  else if(t==='light'){r.setAttribute('data-theme','light');document.getElementById('themeBtn').textContent='🌙';}
+  else r.removeAttribute('data-theme');
+}
+function toggleTheme(){
+  const cur=document.documentElement.getAttribute('data-theme');
+  const sys=window.matchMedia('(prefers-color-scheme:light)').matches?'light':'dark';
+  const next=!cur?(sys==='light'?'dark':'light'):cur==='light'?'dark':'light';
+  DB.set('theme',next);applyTheme(next);
+}
+(function(){
+  const s=DB.get('theme');
+  if(s)applyTheme(s);
+  else document.getElementById('themeBtn').textContent=window.matchMedia('(prefers-color-scheme:light)').matches?'🌙':'☀️';
+})();
+
+// ══ NAV ══
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='stats')initCharts();
+  if(id==='period')renderCal();
+  if(id==='work')renderShifts();
+}
+
+// ══ WORKOUT ══
+const EXERCISES={
+  powerlifting:['深蹲 Squat','臥推 Bench Press','硬舉 Deadlift'],
+  machine:['腿推機','坐姿腿彎舉','坐姿腿伸展','坐姿划船','滑輪下拉','肩推機','胸推機','蝴蝶機','坐姿腿外展','坐姿腿內夾','腹肌機','背伸展機'],
+  cardio:['跑步機','橢圓機','飛輪','划船機'],
+  other:['槓鈴彎舉','啞鈴側平舉','引體向上','伏地挺身','仰臥起坐']
+};
+let currentCat='powerlifting';
+function selectCat(el,cat){
+  document.querySelectorAll('#categoryTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');currentCat=cat;
+  const sel=document.getElementById('exSelect');
+  sel.innerHTML='<option value="">— 選擇動作 —</option>';
+  EXERCISES[cat].forEach(e=>{const o=document.createElement('option');o.value=e;o.textContent=e;sel.appendChild(o);});
+}
+selectCat(document.querySelector('#categoryTags .tag'),'powerlifting');
+
+let setCount=0;
+function addSetRow(){
+  setCount++;
+  const div=document.createElement('div');div.className='sets-row';
+  div.innerHTML=`<input type="number" value="${setCount}" style="width:36px" readonly>
+  <input type="number" class="set-kg" placeholder="kg" step="0.5" style="width:72px">
+  <span>kg ×</span>
+  <input type="number" class="set-reps" placeholder="次" style="width:62px">
+  <span>次</span>
+  <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--accent2);font-size:14px;cursor:pointer">✕</button>`;
+  document.getElementById('setRows').appendChild(div);
+}
+function initSets(){document.getElementById('setRows').innerHTML='';setCount=0;for(let i=0;i<3;i++)addSetRow();}
+initSets();
+
+function addExercise(){
+  const name=document.getElementById('customEx').value||document.getElementById('exSelect').value;
+  if(!name){alert('請選擇或輸入動作名稱');return;}
+  const sets=[...document.querySelectorAll('#setRows .sets-row')].map(r=>({
+    kg:parseFloat(r.querySelector('.set-kg').value)||0,
+    reps:parseInt(r.querySelector('.set-reps').value)||0
+  })).filter(s=>s.kg>0||s.reps>0);
+  if(!sets.length){alert('請填入至少一組');return;}
+  DB.push('workouts_'+today(),{date:today(),name,cat:currentCat,sets});
+  renderExerciseList();
+  document.getElementById('customEx').value='';
+  document.getElementById('exSelect').value='';
+  initSets();
+}
+function renderExerciseList(){
+  const data=DB.get('workouts_'+today())||[];
+  const el=document.getElementById('exerciseList');
+  el.innerHTML=data.length?data.map((item,i)=>`
+    <div class="exercise-item">
+      <button class="del-btn" onclick="delEx(${i})">✕</button>
+      <div class="exercise-name">${item.name}</div>
+      <div class="exercise-meta">${item.sets.map((s,j)=>`第${j+1}組：${s.kg}kg×${s.reps}次`).join(' · ')}</div>
+      <div class="exercise-meta" style="color:var(--accent);margin-top:3px">小計：${item.sets.reduce((a,s)=>a+s.kg*s.reps,0).toFixed(0)}kg</div>
+    </div>`).join(''):'<div style="color:var(--text2);font-size:13px">尚未新增任何動作</div>';
+  let vol=0,sets=0,reps=0;
+  data.forEach(item=>item.sets.forEach(s=>{vol+=s.kg*s.reps;sets++;reps+=s.reps;}));
+  document.getElementById('totalVolume').textContent=vol.toFixed(0);
+  document.getElementById('totalSets').textContent=sets;
+  document.getElementById('totalReps').textContent=reps;
+  document.getElementById('totalEx').textContent=data.length;
+  const ds=DB.get('dayStats')||{};
+  ds[today()]={...(ds[today()]||{}),volume:vol};
+  DB.set('dayStats',ds);
+}
+function delEx(i){const d=DB.get('workouts_'+today())||[];d.splice(i,1);DB.set('workouts_'+today(),d);renderExerciseList();}
+renderExerciseList();
+
+function saveWeight(){
+  const w=parseFloat(document.getElementById('todayWeight').value);if(!w)return;
+  const weights=DB.get('weights')||[];
+  const ei=weights.findIndex(x=>x.date===today());
+  if(ei>-1)weights[ei].w=w;else weights.push({date:today(),w});
+  DB.set('weights',weights);
+  renderWeightHistory();
+  updateMacroTargets();
+}
+function renderWeightHistory(){
+  const weights=(DB.get('weights')||[]).slice(-5).reverse();
+  document.getElementById('weightHistory').innerHTML=weights.map(x=>`<span style="margin-right:8px">${fmt(x.date)} <b style="color:var(--accent)">${x.w}</b>kg</span>`).join('');
+}
+renderWeightHistory();
+
+function saveMeasure(){
+  DB.push('measures',{date:today(),waist:document.getElementById('waist').value,hip:document.getElementById('hip').value,thigh:document.getElementById('thigh').value,bf:document.getElementById('bf').value});
+  alert('✅ 測量已儲存');
+}
+
+// ══ PERIOD ══
+let selectedFlow='',selectedStress=0;
+function selectFlow(el,v){
+  document.querySelectorAll('#flowTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');selectedFlow=v;
+}
+function selectStress(el,v){
+  document.querySelectorAll('#stressTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');selectedStress=v;
+}
+function savePeriod(){
+  const s=document.getElementById('periodStart').value;
+  if(!s){alert('請填入開始日期');return;}
+  const symptoms=[...document.querySelectorAll('#symptomTags .tag.selected')].map(t=>t.textContent);
+  DB.push('periods',{start:s,end:document.getElementById('periodEnd').value||s,flow:selectedFlow,symptoms,stress:selectedStress});
+  renderCal();calcPeriodStats();alert('✅ 月經紀錄已儲存');
+}
+function renderCal(){
+  const now=new Date(),year=now.getFullYear(),month=now.getMonth();
+  const firstDay=new Date(year,month,1).getDay();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const periods=DB.get('periods')||[];
+  const todayStr=today();
+  const periodDays=new Set();
+  periods.forEach(p=>{for(let d=new Date(p.start);d<=new Date(p.end);d.setDate(d.getDate()+1))periodDays.add(d.toISOString().slice(0,10));});
+  const avgC=calcAvgCycle();
+  let predictStart=null,predictEnd=null;
+  if(periods.length>=1){
+    const next=new Date(periods[periods.length-1].start);next.setDate(next.getDate()+avgC);
+    predictStart=next.toISOString().slice(0,10);
+    const pe=new Date(next);pe.setDate(pe.getDate()+5);predictEnd=pe.toISOString().slice(0,10);
+  }
+  const fertileDays=new Set();
+  periods.forEach(p=>{for(let i=11;i<=15;i++){const fd=new Date(p.start);fd.setDate(fd.getDate()+i);fertileDays.add(fd.toISOString().slice(0,10));}});
+  const cal=document.getElementById('miniCal');
+  cal.innerHTML=['日','一','二','三','四','五','六'].map(h=>`<div class="cal-week-header">${h}</div>`).join('');
+  for(let i=0;i<firstDay;i++)cal.innerHTML+='<div></div>';
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let cls='cal-day';
+    if(ds===todayStr)cls+=' today';
+    if(periodDays.has(ds))cls+=' period';
+    else if(predictStart&&ds>=predictStart&&ds<=predictEnd)cls+=' predicted';
+    else if(fertileDays.has(ds))cls+=' fertile';
+    cal.innerHTML+=`<div class="${cls}">${d}</div>`;
+  }
+  calcPeriodStats();updateCyclePhaseAdvice();
+}
+function calcAvgCycle(){
+  const p=DB.get('periods')||[];if(p.length<2)return 28;
+  let t=0,c=0;
+  for(let i=1;i<p.length;i++){const d=(new Date(p[i].start)-new Date(p[i-1].start))/86400000;if(d>15&&d<45){t+=d;c++;}}
+  return c>0?Math.round(t/c):28;
+}
+function calcPeriodStats(){
+  const p=DB.get('periods')||[];if(!p.length)return;
+  const avgC=calcAvgCycle();
+  const avgD=Math.round(p.reduce((a,x)=>{return a+(new Date(x.end)-new Date(x.start))/86400000+1;},0)/p.length);
+  const next=new Date(p[p.length-1].start);next.setDate(next.getDate()+avgC);
+  const daysUntil=Math.round((next-new Date())/86400000);
+  document.getElementById('avgCycle').textContent=avgC;
+  document.getElementById('avgDuration').textContent=avgD;
+  document.getElementById('nextPeriod').textContent=daysUntil>0?`${daysUntil}天後`:'本週';
+  let advice=`已記錄 ${p.length} 次月經，平均週期 ${avgC} 天`;
+  if(avgC<21)advice+='\n⚠️ 週期偏短，建議諮詢婦科';
+  if(avgC>35)advice+='\n⚠️ 週期偏長，可能與壓力或訓練過度有關';
+  const hasIrregular=p.some(x=>x.symptoms&&x.symptoms.includes('🌡️ 亂經/不規則'));
+  if(hasIrregular)advice+='\n⚠️ 有亂經記錄，請留意壓力與睡眠品質';
+  document.getElementById('periodAdvice').textContent=advice;
+}
+function updateCyclePhaseAdvice(){
+  const p=DB.get('periods')||[];if(!p.length)return;
+  const daysSince=Math.round((new Date()-new Date(p[p.length-1].start))/86400000);
+  const avgC=calcAvgCycle();
+  let phase='',advice='';
+  if(daysSince<=5){phase='🔴 月經期';advice='建議輕度活動，避免大重量。多補充鐵質與蛋白質。皮質醇較敏感，充足睡眠優先。';}
+  else if(daysSince<=13){phase='🌱 卵泡期';advice='雌激素上升，恢復力漸強！可逐步增加訓練強度，是力量進步的好時機。';}
+  else if(daysSince<=16){phase='🌿 排卵期';advice='體力與爆發力最佳！建議挑戰較高重量，進行漸進式超負荷訓練。';}
+  else{phase='🌙 黃體期';advice='黃體素升高，體力可能下降，情緒與食慾波動增加。維持中等訓練強度，睡眠與壓力管理尤其重要，若有暴食傾向屬正常生理反應。';}
+  document.getElementById('cyclePhaseAdvice').innerHTML=`<b style="font-size:13px">${phase}</b>（距上次月經第 ${daysSince} 天）<br><br>${advice}`;
+}
+
+// ══ WORK ══
+let currentShift='',currentWorkStress=0;
+function selectShift(el,type){
+  document.querySelectorAll('#shiftTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');currentShift=type;
+  document.getElementById('nightExtra').style.display=type==='midnight'?'block':'none';
+}
+function selectWorkStress(el,v){
+  document.querySelectorAll('#workStressTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');currentWorkStress=v;
+}
+function saveShift(){
+  if(!currentShift){alert('請選擇班別');return;}
+  const date=document.getElementById('shiftDate').value;
+  const shifts=DB.get('shifts')||{};
+  shifts[date]={type:currentShift,note:document.getElementById('shiftNote').value,nightStart:document.getElementById('nightStart').value,nightEnd:document.getElementById('nightEnd').value,stress:currentWorkStress};
+  DB.set('shifts',shifts);renderShifts();checkNightCorr();
+}
+function renderShifts(){
+  const shifts=DB.get('shifts')||{};
+  const keys=Object.keys(shifts).sort().reverse().slice(0,15);
+  const el=document.getElementById('shiftList');
+  const labels={day:'🌞 白班',night:'🌙 小夜',midnight:'🌃 大夜',off:'😴 休假'};
+  const bc={day:'shift-day',night:'shift-night',midnight:'shift-night',off:'shift-off'};
+  el.innerHTML=keys.length?keys.map(k=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)">
+    <span style="font-size:12px">${fmtFull(k)}</span>
+    <span class="shift-badge ${bc[shifts[k].type]||'shift-off'}">${labels[shifts[k].type]}</span>
+  </div>`).join(''):'<div style="color:var(--text2)">尚無記錄</div>';
+}
+renderShifts();
+function checkNightCorr(){
+  const shifts=DB.get('shifts')||{},ds=DB.get('dayStats')||{};
+  const nights=Object.keys(shifts).filter(d=>shifts[d].type==='midnight');
+  if(!nights.length)return;
+  let nv=[],nv2=[];
+  Object.keys(ds).forEach(d=>{
+    const prev=new Date(d);prev.setDate(prev.getDate()-1);
+    const ps=prev.toISOString().slice(0,10);
+    if(nights.includes(ps))nv.push(ds[d].volume||0);else nv2.push(ds[d].volume||0);
+  });
+  if(!nv.length){document.getElementById('nightTrainCorr').textContent='大夜班後隔天尚無訓練資料';return;}
+  const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(0):0;
+  const na=avg(nv),nm=avg(nv2),diff=nm>0?Math.round((na-nm)/nm*100):0;
+  document.getElementById('nightTrainCorr').innerHTML=`大夜班後訓練量：<b style="color:var(--accent2)">${na} kg</b><br>一般日訓練量：<b style="color:var(--accent)">${nm} kg</b><br>${diff<0?`<span style="color:var(--accent2)">⚠️ 大夜班後訓練量減少約 ${Math.abs(diff)}%，建議優先補眠，何立安觀點：「自然醒是神經恢復的指標」</span>`:'✅ 大夜班後恢復良好，訓練量維持正常 💪'}`;
+  document.getElementById('statNightShifts').textContent=nights.filter(d=>d.slice(0,7)===today().slice(0,7)).length;
+}
+checkNightCorr();
+
+// ══ FOOD ══
+let currentMeal='早餐',currentBinge='none';
+let macroCharts={};
+
+function selectMeal(el,m){
+  document.querySelectorAll('#mealTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');currentMeal=m;
+}
+function selectBinge(el,v){
+  document.querySelectorAll('#bingeTags .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');currentBinge=v;
+  document.getElementById('bingeDetail').style.display=v!=='none'?'block':'none';
+}
+
+function updateMacroTargets(){
+  const weights=DB.get('weights')||[];
+  const w=weights.length?weights[weights.length-1].w:60;
+  // He Li-An: protein = body weight × 2g, slight deficit ~10-20%
+  const tdee=w*30; // rough estimate
+  const targetCal=Math.round(tdee*0.88); // ~12% deficit
+  const targetPro=Math.round(w*2);
+  const targetCarb=Math.round((targetCal*0.4)/4);
+  const targetFat=Math.round((targetCal*0.3)/9);
+  DB.set('macroTargets',{cal:targetCal,pro:targetPro,carb:targetCarb,fat:targetFat});
+  document.getElementById('targetCal').textContent=targetCal+'kcal';
+  document.getElementById('targetPro').textContent=targetPro+'g';
+  document.getElementById('targetCarb').textContent=targetCarb+'g';
+  document.getElementById('targetFat').textContent=targetFat+'g';
+}
+updateMacroTargets();
+
+function initMacroRings(){
+  const foods=DB.get('foods_'+today())||[];
+  const totals={cal:0,carb:0,pro:0,fat:0};
+  foods.forEach(f=>{totals.cal+=f.cal||0;totals.carb+=f.carb||0;totals.pro+=f.pro||0;totals.fat+=f.fat||0;});
+  const targets=DB.get('macroTargets')||{cal:2000,pro:120,carb:200,fat:66};
+  const configs=[
+    {id:'ringCarb',val:totals.carb,target:targets.carb,color:'#f5a542',valId:'valCarb',unit:'g'},
+    {id:'ringPro',val:totals.pro,target:targets.pro,color:'#42c8f5',valId:'valPro',unit:'g'},
+    {id:'ringFat',val:totals.fat,target:targets.fat,color:'#f5429e',valId:'valFat',unit:'g'},
+    {id:'ringCal',val:totals.cal,target:targets.cal,color:'#c8f542',valId:'valCal',unit:''}
+  ];
+  configs.forEach(c=>{
+    document.getElementById(c.valId).textContent=c.val+(c.unit);
+    const pct=Math.min(1,c.val/Math.max(c.target,1));
+    const ctx=document.getElementById(c.id);
+    if(!ctx)return;
+    if(macroCharts[c.id])macroCharts[c.id].destroy();
+    macroCharts[c.id]=new Chart(ctx,{
+      type:'doughnut',
+      data:{datasets:[{data:[pct,1-pct],backgroundColor:[c.color,getComputedStyle(document.documentElement).getPropertyValue('--bg3').trim()||'#1e1e2a'],borderWidth:0}]},
+      options:{cutout:'72%',plugins:{legend:{display:false},tooltip:{enabled:false}},animation:{duration:600}}
+    });
+  });
+  // Deviation analysis
+  const devEl=document.getElementById('macroDeviation');
+  if(totals.cal>0){
+    const proRatio=totals.cal>0?(totals.pro*4/totals.cal*100).toFixed(0):0;
+    const carbRatio=totals.cal>0?(totals.carb*4/totals.cal*100).toFixed(0):0;
+    const fatRatio=totals.cal>0?(totals.fat*9/totals.cal*100).toFixed(0):0;
+    let deviation='';
+    if(totals.pro<targets.pro*0.8)deviation+='⚠️ 蛋白質不足（何立安建議體重×2g）\n';
+    if(totals.cal>targets.cal*1.2)deviation+='⚠️ 熱量超標，注意節能模式適應\n';
+    if(totals.cal<targets.cal*0.7)deviation+='⚠️ 熱量過低，可能觸發代謝補償機制\n';
+    if(!deviation)deviation='✅ 今日飲食在合理範圍內';
+    devEl.textContent=`蛋白質：${proRatio}% · 碳水：${carbRatio}% · 脂肪：${fatRatio}%\n${deviation.trim()}`;
+    devEl.style.display='block';
+  }
+  // save
+  const ds=DB.get('dayStats')||{};
+  ds[today()]={...(ds[today()]||{}),cal:totals.cal,pro:totals.pro,carb:totals.carb,fat:totals.fat};
+  DB.set('dayStats',ds);
+}
+
+function previewFood(input){
+  if(!input.files[0])return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    document.getElementById('foodPreviewImg').src=e.target.result;
+    document.getElementById('foodPreview').style.display='block';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+async function startAIRecognize(){
+  const apiKey=DB.get('apiKey');
+  if(!apiKey){alert('請先在統計頁設定 API Key');return;}
+  const imgSrc=document.getElementById('foodPreviewImg').src;
+  if(!imgSrc||!imgSrc.startsWith('data:')){alert('請先拍照或從相簿選取食物圖片');return;}
+  const statusEl=document.getElementById('aiRecognizeStatus');
+  statusEl.innerHTML='<span class="ai-loading"></span>AI 辨識中...';
+  statusEl.style.display='flex';
+  try{
+    const base64=imgSrc.split(',')[1];
+    const mediaType=imgSrc.split(';')[0].split(':')[1];
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:400,
+        messages:[{role:'user',content:[
+          {type:'image',source:{type:'base64',media_type:mediaType,data:base64}},
+          {type:'text',text:'請辨識這張食物照片，用JSON格式回傳，只輸出JSON不要其他文字：{"desc":"食物名稱","cal":熱量數字,"carb":碳水克數,"pro":蛋白質克數,"fat":脂肪克數}。如果是台灣常見食物請盡量準確估算份量。'}
+        ]}]
+      })
+    });
+    const data=await res.json();
+    const text=data.content?.map(c=>c.text||'').join('')||'{}';
+    const clean=text.replace(/```json|```/g,'').trim();
+    const parsed=JSON.parse(clean);
+    if(parsed.desc)document.getElementById('foodDesc').value=parsed.desc;
+    if(parsed.cal)document.getElementById('foodCal').value=parsed.cal;
+    if(parsed.carb)document.getElementById('foodCarb').value=parsed.carb;
+    if(parsed.pro)document.getElementById('foodPro').value=parsed.pro;
+    if(parsed.fat)document.getElementById('foodFat').value=parsed.fat;
+    statusEl.innerHTML='✅ 辨識完成！請確認數值';
+    statusEl.style.background='#00a05050';
+    setTimeout(()=>{statusEl.style.display='none';},2000);
+  }catch(e){
+    statusEl.innerHTML='⚠️ 辨識失敗';
+    setTimeout(()=>{statusEl.style.display='none';},2000);
+  }
+}
+
+// Barcode
+let barcodeReader=null,barcodeStream=null;
+async function startBarcode(){
+  document.getElementById('scanOverlay').classList.add('show');
+  try{
+    barcodeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    document.getElementById('scanVideo').srcObject=barcodeStream;
+    if(window.ZXing){
+      const hints=new Map();
+      const formats=[window.ZXing.BarcodeFormat.EAN_13,window.ZXing.BarcodeFormat.EAN_8,window.ZXing.BarcodeFormat.UPC_A];
+      hints.set(window.ZXing.DecodeHintType.POSSIBLE_FORMATS,formats);
+      barcodeReader=new window.ZXing.BrowserMultiFormatReader(hints);
+      barcodeReader.decodeFromVideoElement(document.getElementById('scanVideo'),result=>{
+        if(result){lookupBarcode(result.getText());stopBarcode();}
+      }).catch(()=>{});
+    }
+  }catch(e){
+    document.getElementById('scanStatus').textContent='無法存取相機';
+  }
+}
+function stopBarcode(){
+  if(barcodeReader)try{barcodeReader.reset();}catch(e){}
+  if(barcodeStream)barcodeStream.getTracks().forEach(t=>t.stop());
+  document.getElementById('scanOverlay').classList.remove('show');
+}
+async function lookupBarcode(barcode){
+  document.getElementById('scanStatus').textContent='查詢中：'+barcode;
+  try{
+    const res=await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+    const data=await res.json();
+    if(data.status===1&&data.product){
+      const p=data.product;
+      const n=p.nutriments||{};
+      document.getElementById('foodDesc').value=p.product_name||p.product_name_zh||barcode;
+      document.getElementById('foodCal').value=Math.round(n['energy-kcal_100g']||n['energy-kcal']||0);
+      document.getElementById('foodCarb').value=Math.round(n.carbohydrates_100g||0);
+      document.getElementById('foodPro').value=Math.round(n.proteins_100g||0);
+      document.getElementById('foodFat').value=Math.round(n.fat_100g||0);
+      alert(`✅ 找到：${p.product_name||'未知食品'}\n請確認數值（以100g為基準）`);
+    }else{
+      alert('查無此商品，請手動輸入');
+    }
+  }catch(e){alert('查詢失敗，請手動輸入');}
+}
+
+function addFood(){
+  const desc=document.getElementById('foodDesc').value;if(!desc)return;
+  const item={
+    meal:currentMeal,desc,
+    cal:parseInt(document.getElementById('foodCal').value)||0,
+    carb:parseFloat(document.getElementById('foodCarb').value)||0,
+    pro:parseFloat(document.getElementById('foodPro').value)||0,
+    fat:parseFloat(document.getElementById('foodFat').value)||0,
+    binge:currentBinge,
+    bingeNote:document.getElementById('bingeNote').value,
+    img:document.getElementById('foodPreviewImg').src?.startsWith('data:')?document.getElementById('foodPreviewImg').src:'',
+    time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})
+  };
+  DB.push('foods_'+today(),item);
+  renderFoodList();
+  initMacroRings();
+  // reset
+  ['foodDesc','foodCal','foodCarb','foodPro','foodFat','bingeNote'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('foodPreview').style.display='none';
+  document.querySelectorAll('#bingeTags .tag').forEach(t=>t.classList.remove('selected'));
+  currentBinge='none';
+  document.getElementById('bingeDetail').style.display='none';
+}
+function renderFoodList(){
+  const foods=DB.get('foods_'+today())||[];
+  const el=document.getElementById('foodList');
+  if(!foods.length){el.innerHTML='<div style="color:var(--text2);font-size:13px">尚無記錄</div>';return;}
+  el.innerHTML=foods.map((f,i)=>`
+    <div class="food-item">
+      <div class="food-thumb">${f.img?`<img src="${f.img}" style="width:100%;height:100%;object-fit:cover">`:'🍽️'}</div>
+      <div class="food-info">
+        <div class="food-name">${f.meal} · ${f.time} ${f.binge&&f.binge!=='none'?`<span class="binge-badge ${f.binge==='big'?'binge-big':'binge-small'}">${f.binge==='big'?'大暴食':'小暴食'}</span>`:''}</div>
+        <div class="food-name" style="margin-top:2px">${f.desc}</div>
+        <div class="food-cal">${f.cal?f.cal+'kcal':''} ${f.pro?'· 蛋白質'+f.pro+'g':''} ${f.carb?'· 碳水'+f.carb+'g':''} ${f.fat?'· 脂肪'+f.fat+'g':''}</div>
+        ${f.bingeNote?`<div style="font-size:10px;color:var(--accent2);margin-top:2px">${f.bingeNote}</div>`:''}
+      </div>
+      <button onclick="delFood(${i})" style="background:none;border:none;color:var(--accent2);font-size:14px;cursor:pointer;padding:3px">✕</button>
+    </div>`).join('');
+  // binge count
+  const binge=foods.filter(f=>f.binge&&f.binge!=='none').length;
+  document.getElementById('statBinge').textContent=binge;
+}
+function delFood(i){
+  const f=DB.get('foods_'+today())||[];f.splice(i,1);DB.set('foods_'+today(),f);
+  renderFoodList();initMacroRings();
+}
+renderFoodList();initMacroRings();
+
+// ══ CHARTS ══
+let charts={};
+function initCharts(){
+  const ds=DB.get('dayStats')||{},weights=DB.get('weights')||[];
+  const labels=[];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);labels.push(d.toISOString().slice(0,10));}
+  const isDark=!document.documentElement.getAttribute('data-theme')||document.documentElement.getAttribute('data-theme')==='dark';
+  const cOpts={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8888a0',font:{size:9}},grid:{color:'#2a2a38'}},y:{ticks:{color:'#8888a0',font:{size:9}},grid:{color:'#2a2a38'}}}};
+  if(charts.weight)charts.weight.destroy();
+  charts.weight=new Chart(document.getElementById('weightChart'),{type:'line',data:{labels:labels.map(d=>d.slice(5)),datasets:[{data:labels.map(d=>{const w=weights.find(x=>x.date===d);return w?w.w:null;}),borderColor:'#c8f542',backgroundColor:'#c8f54215',tension:.4,spanGaps:true,pointBackgroundColor:'#c8f542',pointRadius:4}]},options:cOpts});
+  const vData=labels.map(d=>ds[d]?.volume||0);
+  if(charts.volume)charts.volume.destroy();
+  charts.volume=new Chart(document.getElementById('volumeChart'),{type:'bar',data:{labels:labels.map(d=>d.slice(5)),datasets:[{data:vData,backgroundColor:'#c8f54270',borderColor:'#c8f542',borderWidth:1,borderRadius:4}]},options:cOpts});
+  if(charts.calVol)charts.calVol.destroy();
+  charts.calVol=new Chart(document.getElementById('calVolumeChart'),{type:'line',data:{labels:labels.map(d=>d.slice(5)),datasets:[{label:'熱量kcal',data:labels.map(d=>ds[d]?.cal||0),borderColor:'#42c8f5',tension:.4,spanGaps:true,yAxisID:'y'},{label:'訓練量kg',data:vData,borderColor:'#c8f542',tension:.4,spanGaps:true,yAxisID:'y1'}]},options:{...cOpts,plugins:{legend:{display:true,labels:{color:'#e8e8f0',font:{size:10}}}},scales:{x:cOpts.scales.x,y:{...cOpts.scales.y,position:'left'},y1:{...cOpts.scales.y,position:'right',grid:{drawOnChartArea:false}}}}});
+  const trainDays=Object.keys(ds).filter(d=>d.slice(0,7)===today().slice(0,7)&&(ds[d].volume||0)>0).length;
+  document.getElementById('statTrainDays').textContent=trainDays;
+}
+function setWRange(el){
+  document.querySelectorAll('#page-stats .card:first-child .tag').forEach(t=>t.classList.remove('selected'));
+  el.classList.add('selected');initCharts();
+}
+
+// ══ API KEY ══
+function saveApiKey(){
+  const k=document.getElementById('apiKeyInput').value.trim();
+  if(!k.startsWith('sk-')){alert('請輸入正確的 API Key（以 sk- 開頭）');return;}
+  DB.set('apiKey',k);document.getElementById('apiKeyInput').value='';checkApiKeyUI();alert('✅ API Key 已儲存！');
+}
+function clearApiKey(){DB.set('apiKey',null);checkApiKeyUI();}
+function checkApiKeyUI(){
+  const has=!!DB.get('apiKey');
+  document.getElementById('apiKeySection').style.display=has?'none':'block';
+  document.getElementById('apiKeySet').style.display=has?'block':'none';
+}
+checkApiKeyUI();
+
+// ══ AI ANALYSIS (He Li-An Framework) ══
+const HE_LIAN_FRAMEWORK=`
+你是一位依循何立安博士增肌減脂理論的健身顧問，核心框架如下：
+
+【減脂原則】
+- 熱量赤字只需10-20%（微赤字），絕對不能激進節食
+- 身體有節能模式：極度節食會導致基礎代謝下降、NEAT降低、高效吸收脂肪
+- 蛋白質必須錨定在體重×2g/kg，確保肌肉留存
+- 監控指標是精神狀態、自然醒品質、長期體重趨勢，而非每日數字波動
+- 80/20法則：80%時間執行計畫，20%彈性，避免心理反彈暴食
+- 攝取原狀食物，減少加工食品
+
+【增肌原則】
+- 機械性張力是增肌第一驅動力，複合動作（深蹲、硬舉、臥推、划船）優先
+- 漸進式超負荷：重量與訓練量需持續堆疊
+- 越早建立肌肉儲備越好（肌細胞核永久保留，是一生的資產）
+- 胰島素敏感性靠高強度訓練改善，而非只靠飲食控制
+
+【輪班與睡眠】
+- 自然醒是神經系統恢復的核心指標
+- 大夜班後皮質醇升高，脂肪代謝受抑制，訓練效率下降
+- 睡眠不足時應優先休息而非強行訓練
+
+【女性月經週期】
+- 黃體期皮質醇敏感度高，容易暴食，屬正常生理反應
+- 亂經可能是訓練過度、熱量過低或壓力過大的信號
+- 荷爾蒙管理：改善胰島素阻抗、控制皮質醇
+
+請根據以上框架，分析使用者的資料並給出具體建議。
+`;
+
+async function runAIAnalysis(){
+  const apiKey=DB.get('apiKey');
+  if(!apiKey){alert('請先設定 API Key');document.getElementById('apiKeySection').style.display='block';return;}
+  const btn=document.querySelector('#page-stats .btn-primary');
+  btn.innerHTML='<span class="ai-loading"></span>分析中...';btn.disabled=true;
+  const aiBox=document.getElementById('aiResult'),aiText=document.getElementById('aiText');
+  aiBox.classList.add('show');aiText.textContent='正在整合資料...';
+  const weights=DB.get('weights')||[];
+  const periods=DB.get('periods')||[];
+  const shifts=DB.get('shifts')||{};
+  const ds=DB.get('dayStats')||{};
+  const targets=DB.get('macroTargets')||{};
+  const foods7=[];
+  for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const dstr=d.toISOString().slice(0,10);const f=DB.get('foods_'+dstr)||[];if(f.length){const binge=f.filter(x=>x.binge&&x.binge!=='none').length;foods7.push({date:dstr,cal:f.reduce((a,x)=>a+x.cal,0),pro:f.reduce((a,x)=>a+x.pro,0),carb:f.reduce((a,x)=>a+x.carb,0),fat:f.reduce((a,x)=>a+x.fat,0),binge});}}
+  const nights=Object.keys(shifts).filter(d=>shifts[d].type==='midnight');
+  const highStressDays=Object.keys(shifts).filter(d=>shifts[d].stress>=3);
+  const avgCycle=calcAvgCycle();
+  const lastPeriod=periods.length?periods[periods.length-1]:null;
+  const hasIrregular=periods.some(p=>p.symptoms&&p.symptoms.includes('🌡️ 亂經/不規則'));
+  const recentW=weights.slice(-7);
+  const wTrend=recentW.length>=2?(recentW[recentW.length-1].w-recentW[0].w).toFixed(1):null;
+  const totalBinge=foods7.reduce((a,f)=>a+f.binge,0);
+
+  const prompt=`${HE_LIAN_FRAMEWORK}
+
+【使用者近7天資料】
+體重紀錄：${recentW.map(w=>`${w.date}:${w.w}kg`).join(', ')||'無'}
+體重趨勢：${wTrend?`${wTrend>0?'+':''}${wTrend}kg`:'資料不足'}
+蛋白質目標：${targets.pro||'未設定'}g（體重×2g）
+熱量目標：${targets.cal||'未設定'}kcal（微赤字10-20%）
+
+近7天飲食：
+${foods7.map(f=>`${f.date}: ${f.cal}kcal, 蛋白質${f.pro}g, 碳水${f.carb}g, 脂肪${f.fat}g${f.binge?`, 暴食${f.binge}次`:''}`).join('\n')||'無記錄'}
+
+本月大夜班：${nights.filter(d=>d.slice(0,7)===today().slice(0,7)).length}次
+近期高壓工作日：${highStressDays.length}天
+本週暴食次數：${totalBinge}次
+平均月經週期：${avgCycle}天
+上次月經開始：${lastPeriod?.start||'無資料'}，流量：${lastPeriod?.flow||'無'}，壓力：${lastPeriod?.stress||'無'}
+有無亂經記錄：${hasIrregular?'有':'無'}
+本週訓練天數：${Object.keys(ds).filter(d=>d>=(()=>{const d=new Date();d.setDate(d.getDate()-7);return d.toISOString().slice(0,10);})()&&(ds[d].volume||0)>0).length}天
+
+請用繁體中文，依以下四個面向給出具體、個人化的建議（各約60-80字）：
+1. 🏋️ 訓練建議（結合班表與週期）
+2. 🥗 飲食建議（重點指出蛋白質與熱量達成狀況）
+3. 😴 睡眠與壓力管理（大夜班影響分析）
+4. 💗 月經週期觀察（若有亂經或暴食傾向的關聯分析）
+
+最後加一句整體鼓勵。語氣溫暖、務實。`;
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1200,messages:[{role:'user',content:prompt}]})
+    });
+    const data=await res.json();
+    if(data.error)aiText.textContent='⚠️ '+data.error.message;
+    else aiText.textContent=data.content?.map(c=>c.text||'').join('')||'分析失敗';
+  }catch(e){
+    aiText.textContent='⚠️ 分析失敗：'+e.message;
+  }
+  btn.textContent='🤖 重新分析';btn.disabled=false;
+}
+</script>
+</body>
+</html>
